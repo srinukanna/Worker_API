@@ -616,9 +616,91 @@ if(Number.isSafeInteger(skip)||skip>10000){
  -1-descending
 
 #### Dynamic sorting
+
+##### Dynamic sorting direction
+
 - Extract order with "asc" as the default.
 - Convert it using the ternary operator.
 - Apply the direction to the worker's name field.
 - Preserve all existing functionality.
+
+````
+const { order = 'asc' } = req.query;
+
+const direction = order === 'asc' ? 1 : -1;
+
+const workers = await Worker.find(filter)
+    .sort({ name: direction })
+    .skip(skip)
+    .limit(limitNumber);
+````
+
+#### Dynamic sorting field
+
+- using sortOptions as separate object 
+
 ```
+const { sortBy = "name", order = "asc" } = req.query;
+
+const direction = order === "asc" ? 1 : -1;
+
+const sortOptions = {
+    [sortBy]: direction
+};
+
+const workers = await Worker.find(filter)
+    .sort(sortOptions)
+    .skip(skip)
+    .limit(limitNumber);
+
 ```
+#### Sorting input validation
+![alt text](sortinputvalidation.png)
+
+```
+Sorting field validation
+Sorting direction validation
+```
+### Sorting field validation
+- Create an array containing the four permitted sorting fields.
+- Validate sortBy using .includes().
+- Return HTTP 400 if the field is invalid.
+- Preserve your existing sorting, filtering and pagination logic.
+
+### Sorting direction validation
+- Create an allowlist containing the two permitted directions.
+- Validate order using .includes().
+- Return HTTP 400 with "invalid order" for unsupported values.
+- Perform both validations before calculating direction.
+- Preserve all existing functionality.
+
+#### Code
+```
+const { sortBy = "name", order = "asc" } = req.query;
+    
+    const allowedFields = ["name", "profession", "location","available"];
+
+    if (!allowedFields.includes(sortBy)) {
+      return res.status(400).json("invalid field");
+    }
+   
+    const allowedOrder=["asc","desc"];
+     if (!allowedOrder.includes(order)) {
+      return res.status(400).json("invalid order");
+    }
+
+    const direction = order === "asc" ? 1 : -1;
+
+    const sortOptions = {
+      [sortBy]: direction,
+    };
+    
+
+    const workers = await Worker.find(filter)
+      .sort(sortOptions)
+      .skip(skip)
+      .limit(limitNumber);
+```
+### Tests in Postman
+![alt text](test1sortdirectionvalidation.png)
+![alt text](Test2sortdirectvalidation.png)
