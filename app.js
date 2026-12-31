@@ -243,8 +243,8 @@ app.get("/workers", async (req, res) => {
       //converting strings to boolean
       filter.available = available === "true";
     }
-    // console.log("Query:", req.query);
-    // console.log("Filter:", filter);
+    console.log("Query:", req.query);
+    console.log("Filter:", filter);
 
     const { page = "1", limit = "10" } = req.query;
 
@@ -292,14 +292,16 @@ app.get("/workers", async (req, res) => {
 
     const sortOptions = {
       [sortBy]: direction,
+      _id:-1
     };
     
 
-    const workers = await Worker.find(filter)
+    const [workers,total] = await Promise.all([Worker.find(filter)
       .sort(sortOptions)
       .skip(skip)
-      .limit(limitNumber);
-    const total = await Worker.countDocuments(filter);
+      .limit(limitNumber),
+     Worker.countDocuments(filter)]);
+     
     const totalPages = Math.ceil(total / limitNumber);
 
     const hasNextPage =

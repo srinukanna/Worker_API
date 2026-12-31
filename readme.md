@@ -701,6 +701,43 @@ const { sortBy = "name", order = "asc" } = req.query;
       .skip(skip)
       .limit(limitNumber);
 ```
+### Note:
+```
+const sortOptions = {
+      [sortBy]: direction,
+      _id:-1
+    };
+```
+- [sortBy] provides value like name,marks like ```marks:direction``` based on the direction the fields sorted 
+
 ### Tests in Postman
 ![alt text](test1sortdirectionvalidation.png)
 ![alt text](Test2sortdirectvalidation.png)
+
+#### Stable sorting
+```
+const sortOptions = {
+      [sortBy]: direction,
+      _id:-1
+    };
+```
+
+### Async execution
+
+- Query object: Contains database instructions.
+- Promise object: Represents the eventual outcome.
+- await: Gives us the fulfilled value, such as an array or number.
+
+![alt text](visualexe.png)
+
+![alt text](Promiseall.png)
+
+```
+const [workers,total] = await Promise.all([Worker.find(filter)
+      .sort(sortOptions)
+      .skip(skip)
+      .limit(limitNumber)
+.exec(),
+     Worker.countDocuments(filter)]);
+```
+![alt text](async.png)
