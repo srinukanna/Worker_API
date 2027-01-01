@@ -246,9 +246,11 @@ app.get("/workers", async (req, res) => {
     console.log("Query:", req.query);
     console.log("Filter:", filter);
 
+    // Pagination
     const { page = "1", limit = "10" } = req.query;
 
     const pattern = /^[1-9][0-9]*$/;
+    //input validation
     if (typeof page !== "string" || !pattern.test(page)) {
       return res.status(400).json("invalid page");
     }
@@ -275,16 +277,18 @@ app.get("/workers", async (req, res) => {
       return res.status(400).json("invalid pagination offset");
     }
 
+    // sorting direction and field
     const { sortBy = "name", order = "asc" } = req.query;
-    
-    const allowedFields = ["name", "profession", "location","available"];
+
+    //input validation
+    const allowedFields = ["name", "profession", "location", "available"];
 
     if (!allowedFields.includes(sortBy)) {
       return res.status(400).json("invalid field");
     }
-   
-    const allowedOrder=["asc","desc"];
-     if (!allowedOrder.includes(order)) {
+
+    const allowedOrder = ["asc", "desc"];
+    if (!allowedOrder.includes(order)) {
       return res.status(400).json("invalid order");
     }
 
@@ -292,16 +296,19 @@ app.get("/workers", async (req, res) => {
 
     const sortOptions = {
       [sortBy]: direction,
-      _id:-1
+      _id: 1,
     };
-    
 
-    const [workers,total] = await Promise.all([Worker.find(filter)
-      .sort(sortOptions)
-      .skip(skip)
-      .limit(limitNumber),
-     Worker.countDocuments(filter)]);
-     
+    //async execution
+    const [workers, total] = await Promise.all([
+      Worker.find(filter)
+        .sort(sortOptions)
+        .skip(skip)
+        .limit(limitNumber)
+        .exec(),
+      Worker.countDocuments(filter).exec(),
+    ]);
+
     const totalPages = Math.ceil(total / limitNumber);
 
     const hasNextPage =
@@ -332,6 +339,53 @@ app.get("/workers", async (req, res) => {
   }
 });
 
+app.get("/workers/cursor", async (req, res) => {
+  try {
+    const { cursor: receivedCursor, limit = "10" } = req.query;
+    console.log("Received cursor:", receivedCursor);
+    const pattern = /^[1-9][0-9]*$/;
+    
+    if(typeof limit!=="string" || !pattern.test(limit)){
+      return res.status(400).json("invalid limit")
+    }
+    const limitNumber = Number(limit);
+
+    if(!Number.isSafeInteger(limitNumber)||limitNumber<1||limitNumber>50){
+      return res.status(400).json("invalid limit range");
+    }
+    const filter = {};
+
+    if (receivedCursor !== undefined) {
+      if (
+        typeof receivedCursor !== "string" ||
+        !mongoose.isObjectIdOrHexString(receivedCursor)
+      ) {
+        return res.status(400).json("invalid cursor");
+      }
+
+      filter._id = { $gt: receivedCursor };
+    }
+
+    const worker = await Worker.find(filter)
+      .sort({
+        _id: 1,
+      })
+      .limit(limitNumber);
+
+    let cursor = null;
+    if (worker.length > 0) {
+      cursor = worker[worker.length - 1]._id;
+    }
+    console.log("Cursor", cursor);
+
+    return res.status(200).json({
+      data: worker,
+      nextCursor: cursor,
+    });
+  } catch (error) {
+    return res.status(500).json("internal failure");
+  }
+});
 app.get("/workers/:id", async (req, res) => {
   try {
     const id = req.params.id;

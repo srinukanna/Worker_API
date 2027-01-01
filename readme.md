@@ -741,3 +741,83 @@ const [workers,total] = await Promise.all([Worker.find(filter)
      Worker.countDocuments(filter)]);
 ```
 ![alt text](async.png)
+
+### Cursor pagination
+- Retrieving last id
+```
+app.get("/workers/cursor",async(req,res)=>{
+  try{
+    const worker = await Worker.find().sort(
+    {
+      _id:1
+    }
+  ).limit(3)
+  let cursor = null
+  if(worker.length>0){
+    cursor=worker[worker.length-1]._id;
+  }
+  console.log("Cursor",cursor);
+
+  const{cursor:receivedCursor}=req.query;
+  console.log("Received cursor:",receivedCursor);
+  
+  return res.status(200).json({
+    data:worker,
+    nextCursor:cursor
+  });
+  }
+  catch(error){
+    return res.status(500).json("internal failure")
+  }
+  
+})
+```
+### From query retreiving in url
+```
+ const{cursor:receivedCursor}=req.query;
+  console.log("Received cursor:",receivedCursor);
+  ```
+  - Retrieving from the query in the url so it returns undefined in the initial stage.
+
+### Dynamic cursor filtering using $gt
+```
+const filter = {};
+
+if (receivedCursor !== undefined) {
+    filter._id = { $gt: receivedCursor };
+}
+
+const worker = await worker.find(filter)
+    .sort({ _id: 1 })
+    .limit(3);
+```
+
+### Dynamic limit
+- Receive limit alongside receivedCursor from req.query.
+- Set the default limit to "10".
+- Convert the limit into a number.
+- Replace the hardcoded .limit(3) with the dynamic limit.
+- Preserve existing cursor filtering, sorting, validation and response structure.
+
+### Dynamic limit validation
+
+```
+const { cursor: receivedCursor, limit = "10" } = req.query;
+
+const pattern = /^[1-9][0-9]*$/;
+
+if (typeof limit !== "string" || !pattern.test(limit)) {
+    return res.status(400).json("invalid limit");
+}
+
+const limitNumber = Number(limit);
+
+if (
+    !Number.isSafeInteger(limitNumber) ||
+    limitNumber < 1 ||
+    limitNumber > 50
+) {
+    return res.status(400).json("invalid limit");
+}
+```
+### Lookahead technique
